@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ResumeIQ — AI Resume Analyzer</title>
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet"/>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&family=Manrope:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
+</head>
+<body>
+
+<!-- ══════════════════════════════
+     NOISE OVERLAY
+═════════════════════════════════ -->
+<div class="noise-overlay"></div>
+
+<!-- ══════════════════════════════
+     NAVBAR
+═════════════════════════════════ -->
+<nav class="navbar navbar-expand-lg" id="mainNav">
+  <div class="container-xl">
+    <a class="navbar-brand" href="#">
+      <span class="brand-mark">◈</span>
+      Resume<span class="brand-accent">IQ</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navMenu">
+      <i class="bi bi-grid-3x3-gap"></i>
+    </button>
+    <div class="collapse navbar-collapse" id="navMenu">
+      <ul class="navbar-nav ms-auto align-items-center gap-1">
+        <li class="nav-item"><a class="nav-link" href="#upload">Analyze</a></li>
+        <li class="nav-item"><a class="nav-link" href="#features">Features</a></li>
+        <li class="nav-item"><a class="nav-link" href="#how-it-works">How It Works</a></li>
+        <li class="nav-item ms-2">
+          {% if model_loaded %}
+          <span class="nav-status online"><span class="status-dot"></span>AI Online</span>
+          {% else %}
+          <span class="nav-status offline"><span class="status-dot"></span>Model Missing</span>
+          {% endif %}
+        </li>
+      </ul>
+    </div>
+  </div>
+</nav>
+
+
+<!-- ══════════════════════════════
+     HERO
+═════════════════════════════════ -->
+<section class="hero-section">
+  <!-- Grid lines decoration -->
+  <div class="grid-lines"></div>
+
+  <div class="container-xl">
+    <div class="row align-items-center min-vh-90">
+      <div class="col-lg-7">
+        <div class="hero-eyebrow">
+          <span class="eyebrow-dot"></span>
+          Powered by Machine Learning
+        </div>
+        <h1 class="hero-title">
+          Analyze Your<br>
+          Resume with<br>
+          <span class="title-highlight">Artificial Intelligence</span>
+        </h1>
+        <p class="hero-desc">
+          Upload your resume PDF. Our AI extracts skills, predicts your job category,
+          calculates your ATS score, and recommends the best matching jobs — in seconds.
+        </p>
+        <div class="hero-actions">
+          <a href="#upload" class="btn-primary-cta">
+            <i class="bi bi-upload"></i> Upload Resume
+          </a>
+          <a href="#features" class="btn-ghost-cta">
+            See Features <i class="bi bi-arrow-right"></i>
+          </a>
+        </div>
+        <div class="hero-metrics">
+          <div class="metric"><span class="metric-val">10+</span><span class="metric-lbl">Job Categories</span></div>
+          <div class="metric-sep"></div>
+          <div class="metric"><span class="metric-val">50+</span><span class="metric-lbl">Skills Tracked</span></div>
+          <div class="metric-sep"></div>
+          <div class="metric"><span class="metric-val">ATS</span><span class="metric-lbl">Score Analysis</span></div>
+        </div>
+      </div>
+      <div class="col-lg-5 d-none d-lg-flex justify-content-end">
+        <div class="hero-visual">
+          <div class="visual-card vc-1">
+            <span class="vc-icon"><i class="bi bi-file-earmark-person"></i></span>
+            <div>
+              <div class="vc-label">Job Category</div>
+              <div class="vc-val">Data Science</div>
+            </div>
+          </div>
+          <div class="visual-card vc-2">
+            <span class="vc-icon"><i class="bi bi-speedometer2"></i></span>
+            <div>
+              <div class="vc-label">ATS Score</div>
+              <div class="vc-val">84 / 100</div>
+            </div>
+          </div>
+          <div class="visual-card vc-3">
+            <span class="vc-icon"><i class="bi bi-patch-check"></i></span>
+            <div>
+              <div class="vc-label">Skills Found</div>
+              <div class="vc-val">12 matched</div>
+            </div>
+          </div>
+          <div class="visual-orb"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ══════════════════════════════
+     UPLOAD SECTION
+═════════════════════════════════ -->
+<section class="upload-section" id="upload">
+  <div class="container-xl">
+    <div class="section-label">◈ Step 1</div>
+    <h2 class="section-title">Upload Your Resume</h2>
+    <p class="section-sub">PDF format only · Max 10MB · Text-based PDFs work best</p>
+
+    <!-- Drop Zone -->
+    <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+      <input type="file" id="fileInput" accept=".pdf" style="display:none" onchange="handleFileSelect(event)"/>
+      <div class="drop-icon" id="dropIcon">
+        <i class="bi bi-file-earmark-arrow-up"></i>
+      </div>
+      <div class="drop-title" id="dropTitle">Drop your resume here</div>
+      <div class="drop-sub" id="dropSub">or click to browse · PDF only</div>
+      <div class="drop-file-info d-none" id="dropFileInfo">
+        <i class="bi bi-file-earmark-pdf-fill"></i>
+        <span id="fileName">resume.pdf</span>
+        <span class="drop-remove" onclick="removeFile(event)"><i class="bi bi-x-circle-fill"></i></span>
+      </div>
+    </div>
+
+    <!-- Analyze Button -->
+    <div class="text-center mt-4">
+      <button id="analyzeBtn" class="analyze-cta" onclick="analyzeResume()" disabled>
+        <span id="btnContent">
+          <i class="bi bi-cpu"></i> Analyze Resume
+        </span>
+        <span id="btnLoader" class="d-none">
+          <span class="spinner-border spinner-border-sm me-2"></span>
+          Analyzing…
+        </span>
+      </button>
+    </div>
+
+    <!-- Error -->
+    <div id="uploadError" class="upload-error d-none">
+      <i class="bi bi-exclamation-octagon-fill"></i>
+      <span id="uploadErrorMsg"></span>
+    </div>
+  </div>
+</section>
+
+
+<!-- ══════════════════════════════
+     RESULTS DASHBOARD
+═════════════════════════════════ -->
+<section class="results-section d-none" id="resultsSection">
+  <div class="container-xl">
+
+    <div class="results-header">
+      <div>
+        <div class="section-label">◈ Analysis Complete</div>
+        <h2 class="section-title">Your Resume Report</h2>
+      </div>
+      <button class="btn-reanalyze" onclick="resetAnalysis()">
+        <i class="bi bi-arrow-counterclockwise"></i> Analyze Another
+      </button>
+    </div>
+
+    <!-- ── TOP ROW: Category + ATS + Stats ── -->
+    <div class="row g-4 mb-4">
+
+      <!-- Job Category -->
+      <div class="col-lg-4 col-md-6">
+        <div class="result-card category-card">
+          <div class="rc-label">Predicted Job Category</div>
+          <div class="category-icon" id="categoryIcon">💻</div>
+          <div class="category-name" id="categoryName">Data Science</div>
+          <div class="confidence-wrap" id="confWrap">
+            <span class="conf-label">Confidence</span>
+            <span class="conf-val" id="confVal">—</span>
+          </div>
+          <div class="category-tag" id="categoryTag">ML / AI</div>
+        </div>
+      </div>
+
+      <!-- ATS Score -->
+      <div class="col-lg-4 col-md-6">
+        <div class="result-card ats-card">
+          <div class="rc-label">ATS Compatibility Score</div>
+          <div class="ats-ring-wrap">
+            <canvas id="atsGauge" width="160" height="160"></canvas>
+            <div class="ats-center">
+              <div class="ats-num" id="atsNum">0</div>
+              <div class="ats-denom">/100</div>
+            </div>
+          </div>
+          <div class="ats-verdict" id="atsVerdict">Calculating…</div>
+        </div>
+      </div>
+
+      <!-- Resume Stats -->
+      <div class="col-lg-4 col-md-12">
+        <div class="result-card stats-card">
+          <div class="rc-label">Resume Statistics</div>
+          <div class="stat-grid">
+            <div class="stat-item">
+              <div class="stat-icon"><i class="bi bi-file-word"></i></div>
+              <div class="stat-info">
+                <div class="stat-val" id="wordCount">—</div>
+                <div class="stat-lbl">Words</div>
+              </div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-icon"><i class="bi bi-patch-check-fill"></i></div>
+              <div class="stat-info">
+                <div class="stat-val" id="skillCount">—</div>
+                <div class="stat-lbl">Skills Found</div>
+              </div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-icon"><i class="bi bi-briefcase-fill"></i></div>
+              <div class="stat-info">
+                <div class="stat-val" id="jobCount">—</div>
+                <div class="stat-lbl">Job Matches</div>
+              </div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
+              <div class="stat-info">
+                <div class="stat-val" id="missingCount">—</div>
+                <div class="stat-lbl">Skills to Add</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── ATS BREAKDOWN ── -->
+    <div class="row g-4 mb-4">
+      <div class="col-lg-6">
+        <div class="result-card">
+          <div class="rc-label">ATS Score Breakdown</div>
+          <div class="ats-breakdown" id="atsBreakdown">
+            <!-- filled by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Skill Chart -->
+      <div class="col-lg-6">
+        <div class="result-card">
+          <div class="rc-label">Skill Coverage Analysis</div>
+          <div class="chart-wrap">
+            <canvas id="skillChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SKILLS FOUND ── -->
+    <div class="result-card mb-4">
+      <div class="rc-label">
+        <i class="bi bi-check-circle-fill text-success me-2"></i>
+        Skills Detected in Your Resume
+      </div>
+      <div class="skills-grid" id="skillsFound">
+        <!-- filled by JS -->
+      </div>
+    </div>
+
+    <!-- ── MISSING SKILLS ── -->
+    <div class="result-card mb-4">
+      <div class="rc-label">
+        <i class="bi bi-plus-circle-fill text-warning me-2"></i>
+        Recommended Skills to Add
+      </div>
+      <p class="missing-hint">Add these skills to your resume to improve your ATS score and job match rate.</p>
+      <div class="skills-grid missing-grid" id="missingSkills">
+        <!-- filled by JS -->
+      </div>
+    </div>
+
+    <!-- ── JOB RECOMMENDATIONS ── -->
+    <div class="result-card">
+      <div class="rc-label">
+        <i class="bi bi-briefcase-fill text-info me-2"></i>
+        Recommended Jobs for You
+      </div>
+      <div class="row g-3 mt-1" id="jobsGrid">
+        <!-- filled by JS -->
+      </div>
+    </div>
+
+  </div>
+</section>
+
+
+<!-- ══════════════════════════════
+     FEATURES
+═════════════════════════════════ -->
+<section class="features-section" id="features">
+  <div class="container-xl">
+    <div class="section-label">◈ What We Do</div>
+    <h2 class="section-title">Everything Your Resume Needs</h2>
+
+    <div class="row g-4 mt-2">
+      <div class="col-lg-4 col-md-6">
+        <div class="feature-card">
+          <div class="feature-icon"><i class="bi bi-cpu-fill"></i></div>
+          <h5>ML-Powered Prediction</h5>
+          <p>TF-IDF vectorization and a trained classifier predicts your job category from resume content.</p>
+        </div>
+      </div>
+      <div class="col-lg-4 col-md-6">
+        <div class="feature-card">
+          <div class="feature-icon"><i class="bi bi-speedometer2"></i></div>
+          <h5>ATS Score Analysis</h5>
+          <p>Get an Applicant Tracking System compatibility score with a detailed 4-factor breakdown.</p>
+        </div>
+      </div>
+      <div class="col-lg-4 col-md-6">
+        <div class="feature-card">
+          <div class="feature-icon"><i class="bi bi-tags-fill"></i></div>
+          <h5>Skill Extraction</h5>
+          <p>Automatically detects 50+ technical and soft skills from your resume text.</p>
+        </div>
+      </div>
+      <div class="col-lg-4 col-md-6">
+        <div class="feature-card">
+          <div class="feature-icon"><i class="bi bi-graph-up-arrow"></i></div>
+          <h5>Gap Analysis</h5>
+          <p>Identifies skills missing from your resume compared to industry standards for your role.</p>
+        </div>
+      </div>
+      <div class="col-lg-4 col-md-6">
+        <div class="feature-card">
+          <div class="feature-icon"><i class="bi bi-briefcase-fill"></i></div>
+          <h5>Job Matching</h5>
+          <p>Recommends real job roles with company types, locations, and match percentages.</p>
+        </div>
+      </div>
+      <div class="col-lg-4 col-md-6">
+        <div class="feature-card">
+          <div class="feature-icon"><i class="bi bi-shield-check"></i></div>
+          <h5>Privacy First</h5>
+          <p>Your resume is processed in memory only and never stored on any server.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ══════════════════════════════
+     HOW IT WORKS
+═════════════════════════════════ -->
+<section class="how-section" id="how-it-works">
+  <div class="container-xl">
+    <div class="section-label">◈ The Process</div>
+    <h2 class="section-title">How It Works</h2>
+
+    <div class="how-timeline">
+      <div class="how-step">
+        <div class="how-num">01</div>
+        <div class="how-icon"><i class="bi bi-file-earmark-arrow-up"></i></div>
+        <h5>Upload PDF</h5>
+        <p>Drag & drop or browse your resume PDF file.</p>
+      </div>
+      <div class="how-connector"></div>
+      <div class="how-step">
+        <div class="how-num">02</div>
+        <div class="how-icon"><i class="bi bi-file-text"></i></div>
+        <h5>Text Extraction</h5>
+        <p>PyPDF2 extracts all text content from your PDF.</p>
+      </div>
+      <div class="how-connector"></div>
+      <div class="how-step">
+        <div class="how-num">03</div>
+        <div class="how-icon"><i class="bi bi-cpu"></i></div>
+        <h5>AI Analysis</h5>
+        <p>TF-IDF + ML model classifies your resume category.</p>
+      </div>
+      <div class="how-connector"></div>
+      <div class="how-step">
+        <div class="how-num">04</div>
+        <div class="how-icon"><i class="bi bi-stars"></i></div>
+        <h5>Report Generated</h5>
+        <p>Full dashboard with scores, skills, and job matches.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ══════════════════════════════
+     FOOTER
+═════════════════════════════════ -->
+<footer class="site-footer">
+  <div class="container-xl">
+    <div class="row align-items-center">
+      <div class="col-md-4">
+        <div class="footer-brand">
+          <span class="brand-mark">◈</span>
+          Resume<span class="brand-accent">IQ</span>
+        </div>
+        <p class="footer-sub">AI-powered resume intelligence.</p>
+      </div>
+      <div class="col-md-4 text-center">
+        <div class="footer-links">
+          <a href="#upload">Analyze</a>
+          <a href="#features">Features</a>
+          <a href="#how-it-works">Process</a>
+        </div>
+      </div>
+      <div class="col-md-4 text-md-end">
+        <div class="footer-stack">
+          <span><i class="bi bi-filetype-py"></i> Flask</span>
+          <span><i class="bi bi-cpu"></i> Scikit-learn</span>
+          <span><i class="bi bi-file-earmark-pdf"></i> PyPDF2</span>
+        </div>
+      </div>
+    </div>
+    <div class="footer-line"></div>
+    <p class="footer-copy">© 2024 ResumeIQ · College Project · Resume data is never stored</p>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
